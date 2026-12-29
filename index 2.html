@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>দোকান — দাম, ওজন ও স্টক হিসাব</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', 'Noto Sans Bengali', sans-serif; }
+  body { margin:0; background:#f4f6f8; color:#222; }
+  header { background:#1e6f5c; color:#fff; padding:14px 18px; display:flex;
+           justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header h1 { font-size:20px; margin:0; }
+  .btn { background:#ff9f1c; color:#fff; border:none; padding:9px 16px;
+         border-radius:8px; cursor:pointer; font-size:15px; }
+  .btn.gray { background:#6c757d; }
+  .btn.red { background:#d9534f; }
+  .btn.green { background:#2e8b57; }
+  .btn.blue { background:#2c6fbb; }
+  .wrap { max-width:900px; margin:18px auto; padding:0 12px; }
+  .card { background:#fff; border-radius:12px; padding:16px; margin-bottom:16px;
+          box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  h2 { font-size:18px; margin:0 0 12px; }
+  label { display:block; font-size:14px; margin-bottom:4px; color:#555; }
+  input, select { width:100%; padding:10px; border:1px solid #ccc; border-radius:8px;
+                  font-size:16px; margin-bottom:10px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > div { flex:1; min-width:140px; }
+  .product { border:1px solid #e0e0e0; border-radius:10px; padding:12px; margin-bottom:10px; }
+  .product h3 { margin:0 0 6px; font-size:17px; }
+  .price { color:#1e6f5c; font-weight:bold; }
+  .total { font-size:22px; font-weight:bold; color:#d9534f; margin-top:8px; }
+  .out { color:#d9534f; font-weight:bold; }
+  .hidden { display:none; }
+  .badge { background:#e8f5e9; color:#1e6f5c; padding:2px 8px; border-radius:20px; font-size:13px; }
+  .warn { background:#fdecea; color:#d9534f; padding:8px; border-radius:8px; margin-top:8px; }
+  .ok { background:#e8f5e9; color:#1e6f5c; padding:8px; border-radius:8px; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛒 আমার দোকান</h1>
+  <button class="btn" id="adminBtn">অ্যাডমিন</button>
+</header>
+
+<div class="wrap">
+
+  <!-- কাস্টমার / বিক্রি পেজ -->
+  <div id="customerPage">
+    <div class="card">
+      <h2>পণ্য বাছাই করুন</h2>
+      <select id="productSelect">
+        <option value="">-- পণ্য নির্বাচন করুন --</option>
+      </select>
+      <label id="qtyLabel">ওজন (কেজি) / সংখ্যা লিখুন</label>
+      <input type="number" id="qtyInput" step="0.01" min="0" placeholder="যেমন: 1.5">
+      <div class="total" id="totalDisplay">মোট: ৳ 0.00</div>
+      <p id="stockNote" class="warn hidden"></p>
+      <button class="btn green" id="sellBtn" style="margin-top:10px;">✅ বিক্রি নিশ্চিত করুন</button>
+      <p id="sellMsg" class="ok hidden"></p>
+    </div>
+
+    <div class="card">
+      <h2>উপলব্ধ পণ্য</h2>
+      <div id="customerList"></div>
+    </div>
+  </div>
+
+  <!-- অ্যাডমিন পেজ -->
+  <div id="adminPage" class="hidden">
+    <div class="card">
+      <h2>➕ নতুন পণ্য যোগ করুন</h2>
+      <label>পণ্যের নাম</label>
+      <input type="text" id="nameInput" placeholder="যেমন: চাল">
+      <div class="row">
+        <div>
+          <label>দর (টাকা)</label>
+          <input type="number" id="priceInput" step="0.01" min="0" placeholder="যেমন: 60">
+        </div>
+        <div>
+          <label>একক</label>
+          <select id="unitInput">
+            <option value="কেজি">কেজি</option>
+            <option value="পিস">পিস</option>
+            <option value="লিটার">লিটার</option>
+          </select>
+        </div>
+        <div>
+          <label>স্টক পরিমাণ</label>
+          <input type="number" id="stockInput" step="0.01" min="0" placeholder="যেমন: 50">
+        </div>
+      </div>
+      <button class="btn green" id="addBtn">যোগ করুন</button>
+    </div>
+
+    <div class="card">
+      <h2>📦 পণ্যের তালিকা (দাম ও স্টক আপডেট)</h2>
+      <div id="adminList"></div>
+    </div>
+
+    <!-- পাসওয়ার্ড পরিবর্তন -->
+    <div class="card">
+      <h2>🔑 অ্যাডমিন পাসওয়ার্ড পরিবর্তন</h2>
+      <label>পুরনো পাসওয়ার্ড</label>
+      <input type="password" id="oldPass" placeholder="পুরনো পাসওয়ার্ড">
+      <label>নতুন পাসওয়ার্ড</label>
+      <input type="password" id="newPass" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর)">
+      <label>নতুন পাসওয়ার্ড আবার লিখুন</label>
+      <input type="password" id="newPass2" placeholder="আবার লিখুন">
+      <button class="btn blue" id="changePassBtn">পাসওয়ার্ড পরিবর্তন করুন</button>
+      <p id="passMsg" class="ok hidden"></p>
+    </div>
+
+    <button class="btn gray" id="logoutBtn">লগআউট</button>
+  </div>
+
+</div>
+
+<script>
+/* ---------- ডেটা ---------- */
+let products = JSON.parse(localStorage.getItem('shopProducts') || '[]');
+
+/* পাসওয়ার্ড localStorage-এ সেভ, ডিফল্ট "1234" */
+let adminPass = localStorage.getItem('shopAdminPass') || '1234';
+
+function save() {
+  localStorage.setItem('shopProducts', JSON.stringify(products));
+}
+function savePass() {
+  localStorage.setItem('shopAdminPass', adminPass);
+}
+
+/* ---------- কাস্টমার / বিক্রি ---------- */
+function renderCustomer() {
+  const sel = document.getElementById('productSelect');
+  const list = document.getElementById('customerList');
+  sel.innerHTML = '<option value="">-- পণ্য নির্বাচন করুন --</option>';
+  list.innerHTML = '';
+
+  const available = products.filter(p => p.stock > 0);
+
+  available.forEach(p => {
+    sel.innerHTML += `<option value="${p.id}">${p.name} — ৳${p.price}/${p.unit}</option>`;
+    list.innerHTML += `
+      <div class="product">
+        <h3>${p.name}</h3>
+        <span class="price">৳${p.price} / ${p.unit}</span>
+        <span class="badge">স্টক: ${p.stock} ${p.unit}</span>
+      </div>`;
+  });
+
+  if (available.length === 0)
+    list.innerHTML = '<p class="out">এখন কোনো পণ্য স্টকে নেই।</p>';
+
+  calcTotal();
+}
+
+function calcTotal() {
+  const id = document.getElementById('productSelect').value;
+  const qty = parseFloat(document.getElementById('qtyInput').value) || 0;
+  const totalEl = document.getElementById('totalDisplay');
+  const note = document.getElementById('stockNote');
+  const label = document.getElementById('qtyLabel');
+  note.classList.add('hidden');
+  document.getElementById('sellMsg').classList.add('hidden');
+
+  const p = products.find(x => x.id == id);
+  if (!p) {
+    totalEl.textContent = 'মোট: ৳ 0.00';
+    label.textContent = 'ওজন (কেজি) / সংখ্যা লিখুন';
+    return;
+  }
+
+  label.textContent = `পরিমাণ (${p.unit}) লিখুন`;
+
+  if (qty > p.stock) {
+    note.textContent = `⚠️ স্টকে মাত্র ${p.stock} ${p.unit} আছে`;
+    note.classList.remove('hidden');
+  }
+  totalEl.textContent = `মোট: ৳ ${(p.price * qty).toFixed(2)}`;
+}
+
+document.getElementById('productSelect').addEventListener('change', calcTotal);
+document.getElementById('qtyInput').addEventListener('input', calcTotal);
+
+/* ---------- বিক্রি নিশ্চিত → স্টক কমে ---------- */
+document.getElementById('sellBtn').addEventListener('click', () => {
+  const id = document.getElementById('productSelect').value;
+  const qty = parseFloat(document.getElementById('qtyInput').value) || 0;
+  const msg = document.getElementById('sellMsg');
+
+  const p = products.find(x => x.id == id);
+  if (!p) { alert('আগে পণ্য নির্বাচন করুন।'); return; }
+  if (qty <= 0) { alert('পরিমাণ লিখুন।'); return; }
+  if (qty > p.stock) {
+    alert(`স্টকে মাত্র ${p.stock} ${p.unit} আছে, এর বেশি বিক্রি করা যাবে না।`);
+    return;
+  }
+
+  p.stock = +(p.stock - qty).toFixed(2);
+  save();
+
+  const text = `✅ ${p.name} — ${qty} ${p.unit} বিক্রি হয়েছে। মোট ৳${(p.price * qty).toFixed(2)}। বাকি স্টক: ${p.stock} ${p.unit}`;
+  document.getElementById('qtyInput').value = '';
+  renderCustomer();
+  msg.textContent = text;
+  msg.classList.remove('hidden');
+});
+
+/* ---------- অ্যাডমিন ---------- */
+function renderAdmin() {
+  const list = document.getElementById('adminList');
+  list.innerHTML = '';
+  if (products.length === 0) { list.innerHTML = '<p>কোনো পণ্য নেই।</p>'; return; }
+
+  products.forEach(p => {
+    list.innerHTML += `
+      <div class="product">
+        <h3>${p.name} ${p.stock <= 0 ? '<span class="out">(স্টক শেষ)</span>' : ''}</h3>
+        <div class="row">
+          <div>
+            <label>দর (৳/${p.unit})</label>
+            <input type="number" step="0.01" value="${p.price}"
+                   onchange="updateField(${p.id},'price',this.value)">
+          </div>
+          <div>
+            <label>স্টক (${p.unit})</label>
+            <input type="number" step="0.01" value="${p.stock}"
+                   onchange="updateField(${p.id},'stock',this.value)">
+          </div>
+        </div>
+        <button class="btn red" onclick="deleteProduct(${p.id})">মুছুন</button>
+      </div>`;
+  });
+}
+
+function updateField(id, field, value) {
+  const p = products.find(x => x.id == id);
+  if (!p) return;
+  p[field] = parseFloat(value) || 0;
+  save();
+  renderCustomer();
+  renderAdmin();
+}
+
+function deleteProduct(id) {
+  if (!confirm('এই পণ্যটি মুছে ফেলবেন?')) return;
+  products = products.filter(x => x.id != id);
+  save();
+  renderCustomer();
+  renderAdmin();
+}
+
+document.getElementById('addBtn').addEventListener('click', () => {
+  const name = document.getElementById('nameInput').value.trim();
+  const price = parseFloat(document.getElementById('priceInput').value);
+  const unit = document.getElementById('unitInput').value;
+  const stock = parseFloat(document.getElementById('stockInput').value);
+
+  if (!name || isNaN(price) || isNaN(stock)) {
+    alert('সব ঘর সঠিকভাবে পূরণ করুন।');
+    return;
+  }
+  products.push({ id: Date.now(), name, price, unit, stock });
+  save();
+  document.getElementById('nameInput').value = '';
+  document.getElementById('priceInput').value = '';
+  document.getElementById('stockInput').value = '';
+  renderCustomer();
+  renderAdmin();
+});
+
+/* ---------- পাসওয়ার্ড পরিবর্তন ---------- */
+document.getElementById('changePassBtn').addEventListener('click', () => {
+  const oldP = document.getElementById('oldPass').value;
+  const newP = document.getElementById('newPass').value;
+  const newP2 = document.getElementById('newPass2').value;
+  const msg = document.getElementById('passMsg');
+
+  if (oldP !== adminPass) {
+    alert('পুরনো পাসওয়ার্ড ভুল!');
+    return;
+  }
+  if (newP.length < 4) {
+    alert('নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।');
+    return;
+  }
+  if (newP !== newP2) {
+    alert('দুইবার লেখা নতুন পাসওয়ার্ড মিলছে না।');
+    return;
+  }
+
+  adminPass = newP;
+  savePass();
+
+  document.getElementById('oldPass').value = '';
+  document.getElementById('newPass').value = '';
+  document.getElementById('newPass2').value = '';
+
+  msg.textContent = '✅ পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!';
+  msg.classList.remove('hidden');
+  setTimeout(() => msg.classList.add('hidden'), 3000);
+});
+
+/* ---------- পেজ সুইচ ---------- */
+document.getElementById('adminBtn').addEventListener('click', () => {
+  const pass = prompt('অ্যাডমিন পাসওয়ার্ড দিন:');
+  if (pass === adminPass) {
+    document.getElementById('customerPage').classList.add('hidden');
+    document.getElementById('adminPage').classList.remove('hidden');
+    document.getElementById('passMsg').classList.add('hidden');
+    renderAdmin();
+  } else if (pass !== null) {
+    alert('ভুল পাসওয়ার্ড!');
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  document.getElementById('adminPage').classList.add('hidden');
+  document.getElementById('customerPage').classList.remove('hidden');
+  renderCustomer();
+});
+
+/* ---------- শুরু ---------- */
+renderCustomer();
+</script>
+</body>
+</html>
